@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P_HUA // PROFILE_INTEGRATED_2026</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,300;1,600&family=Inter:wght@100;300;700&family=JetBrains+Mono:wght@100;400&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <style>
+        :root {
+            --bg: #000;
+            --white: #fff;
+            --font-art: 'Cormorant Garamond', serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-main: 'Inter', sans-serif;
+            --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* --- 基礎規範 --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none !important; }
+        body { background: var(--bg); color: var(--white); overflow-x: hidden; font-family: var(--font-main); -webkit-font-smoothing: antialiased; }
+        body.modal-open { overflow: hidden; }
+
+        /* --- 視覺系統 --- */
+        #canvas-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; pointer-events: none; }
+        .noise-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); opacity: 0.12; pointer-events: none; z-index: 1000; }
+        #cursor { width: 30px; height: 30px; background: #fff; border-radius: 50%; position: fixed; z-index: 10000; pointer-events: none; transform: translate(-50%, -50%); mix-blend-mode: difference; }
+
+        /* --- 1. 流體生成牆 --- */
+        .signature-wall { position: relative; height: 100vh; width: 100%; overflow: hidden; border-bottom: 1px solid #111; z-index: 10; }
+        #drawing-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .wall-ui { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; text-align: center; }
+        .wall-ui h2 { font-family: var(--font-mono) !important; font-size: 10px; letter-spacing: 8px; color: #444; margin-bottom: 20px; text-transform: uppercase; }
+        .wall-ui p { font-family: var(--font-art) !important; font-size: 2.2rem; font-style: italic; opacity: 0.4; }
+
+        /* --- 2. HUD 標題 --- */
+        .hero { height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid #111; z-index: 5; }
+        h1 { font-family: var(--font-art) !important; font-size: 3.5rem; font-style: italic; letter-spacing: 2.8rem; text-transform: uppercase; font-weight: 300; }
+
+        /* --- 🧪 3. 自我介紹、形象照與經歷 (三欄雙排設計) --- */
+        .about-section { 
+            padding: 150px 8%; 
+            display: grid; 
+            grid-template-columns: 1.1fr 0.9fr 1fr; /* 三欄比例：左 / 中(圖) / 右 */
+            gap: 60px; 
+            align-items: start; 
+            border-bottom: 1px solid #111; 
+            background: var(--bg); 
+            position: relative; 
+            z-index: 15; 
+        }
+        
+        /* 左欄：感性敘事 */
+        .about-content h2 { font-family: var(--font-art) !important; font-style: italic !important; font-size: 3.5rem; margin-bottom: 30px; line-height: 1; color: var(--white); }
+        .about-content .ch { color: #888; line-height: 2.2; font-size: 0.95rem; margin-bottom: 30px; }
+        .about-content .en { color: #444; line-height: 1.8; font-style: italic; font-size: 0.85rem; border-left: 1px solid #222; padding-left: 20px; }
+
+        /* 中欄：形象照樣式 */
+        .about-img-wrap { 
+            width: 100%; 
+            aspect-ratio: 4/5; 
+            overflow: hidden; 
+            position: sticky; top: 50px; /* 照片會隨著捲動懸停 */
+            mask-image: radial-gradient(circle, black 65%, transparent 100%);
+            -webkit-mask-image: radial-gradient(circle, black 65%, transparent 100%);
+        }
+        .about-img-wrap img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(0.65); transition: 1s var(--ease); }
+        .about-section:hover .about-img-wrap img { filter: grayscale(0) brightness(0.85); }
+
+        /* 右欄：理性經歷樣式 */
+        .experience-log { 
+            border-left: 1px solid #111; 
+            padding-left: 40px; 
+        }
+        .log-item { margin-bottom: 35px; }
+        .log-year { font-family: var(--font-mono); font-size: 11px; color: #444; margin-bottom: 8px; letter-spacing: 1px; }
+        .log-desc { color: #888; line-height: 1.6; font-size: 0.9rem; font-weight: 300; }
+        .log-desc strong { color: #fff; font-weight: 600; display: block; margin-bottom: 4px; letter-spacing: 1px; }
+
+        /* --- 4. 緊湊組圖 --- */
+        .chronicle-section { padding: 120px 8%; border-bottom: 1px solid #111; background: var(--bg); position: relative; z-index: 15; }
+        .compact-matrix-169 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; max-width: 1400px; margin: 0 auto; }
+        .collage-img { width: 100%; aspect-ratio: 16/9; overflow: hidden; filter: grayscale(1); opacity: 0.35; transition: 1.5s var(--ease); mask-image: radial-gradient(circle, black 65%, transparent 100%); }
+        .collage-img img { width: 100%; height: 100%; object-fit: cover; }
+        .c-1 { grid-column: 1 / span 5; } .c-2 { grid-column: 6 / span 7; margin-top: 60px; }
+        .c-3 { grid-column: 2 / span 4; margin-top: -30px; } .c-4 { grid-column: 7 / span 4; margin-top: 30px; }
+        .c-5 { grid-column: 1 / span 6; margin-top: 20px; } .c-6 { grid-column: 8 / span 5; margin-top: -40px; }
+
+        /* --- 5. 作品列表 (左右交錯) --- */
+        .main-scroll { position: relative; width: 100%; background: var(--bg); z-index: 15; }
+        .work-item { padding: 15vh 10%; display: flex; align-items: center; justify-content: space-between; opacity: 0; transform: translateY(80px); transition: 1.2s var(--ease); gap: 5vw; }
+        .work-item.visible { opacity: 1; transform: translateY(0); }
+        .work-item:nth-child(even) { flex-direction: row-reverse; }
+        .media-wrap { width: 55vw; aspect-ratio: 16/9; overflow: hidden; mask-image: radial-gradient(circle, black 65%, transparent 100%); }
+        .media-wrap img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(0.3); transition: 1s var(--ease); }
+        .work-item:hover img { filter: grayscale(0) brightness(0.8); transform: scale(1.05); }
+        .work-info h3 { font-family: var(--font-art) !important; font-style: italic !important; font-size: 3.2rem; text-transform: uppercase; line-height: 1; }
+
+        /* --- 6. 聯絡資訊 Footer --- */
+        .main-footer { padding: 150px 10% 80px; border-top: 1px solid #111; background: #000; position: relative; z-index: 20; }
+        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 60px; margin-bottom: 100px; }
+        .footer-col h5 { font-family: var(--font-mono); font-size: 10px; color: #333; letter-spacing: 3px; margin-bottom: 30px; }
+        .footer-link { display: block; color: #888; text-decoration: none; font-size: 1.1rem; margin-bottom: 15px; transition: 0.4s var(--ease); }
+        .footer-link:hover { color: #fff; transform: translateX(10px); }
+
+        /* --- 7. 彈窗系統 --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.99); z-index: 5000; display: none; opacity: 0; transform: translateY(30px); transition: 0.7s var(--ease); overflow-y: auto; padding: 10vw 10%; }
+        .modal-overlay.active { display: block; }
+        .modal-overlay.fade-in { opacity: 1; transform: translateY(0); }
+        .close-btn { position: fixed; top: 40px; right: 40px; font-family: var(--font-mono) !important; font-size: 11px; color: #fff; border: 1px solid #333; padding: 12px 24px; background: #000; z-index: 9999; display: none; transition: 0.3s; }
+        .modal-container { display: grid; grid-template-columns: 1fr 1.5fr; gap: 80px; align-items: start; max-width: 1400px; margin: 0 auto; }
+        .modal-info { position: sticky; top: 20px; }
+        .modal-info h2 { font-family: var(--font-art) !important; font-style: italic !important; font-size: 4rem !important; text-transform: uppercase; margin-bottom: 25px; color: #fff; }
+        .modal-gallery { display: flex; flex-direction: column; gap: 60px; }
+        .slot { width: 100%; aspect-ratio: 16/9; background: #080808; overflow: hidden; opacity: 0; transform: translateY(40px); transition: 0.8s var(--ease); mask-image: radial-gradient(circle, black 85%, transparent 100%); }
+        .modal-overlay.fade-in .slot { opacity: 1; transform: translateY(0); }
+        .slot img, .slot video { width: 100%; height: 100%; object-fit: cover; }
+
+  /* --- 手機端 RWD 修正方案 --- */
+@media (max-width: 768px) {
+    /* 1. 讓 About 區塊變成上下排列，照片在上，文字在下 */
+    .about-section {
+        flex-direction: column;
+        padding: 20px;
+    }
+
+    .artist-photo {
+        width: 100%; /* 照片寬度自動撐滿 */
+        max-width: 300px;
+        margin-bottom: 30px;
+    }
+
+    /* 2. 作品集網格強制轉為單欄 */
+    .works-grid {
+        grid-template-columns: 1fr !important;
+        gap: 20px;
+    }
+
+    /* 3. 調整文字大小，避免標題過大跑版 */
+    .artist-name {
+        font-size: 2rem;
+    }
+
+    .description {
+        font-size: 0.9rem;
+        line-height: 1.6;
+    }
+
+    /* 4. 經歷日誌縮減邊距 */
+    .experience-log {
+        padding-left: 0;
+        border-left: none;
+    }
+
+    /* 5. 彈窗 (Lightbox) 內部的圖片與影片寬度 */
+    .modal-content {
+        width: 95%;
+        margin: 10% auto;
+    }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-bg"></canvas>
+    <div id="cursor"></div>
+
+    <div class="page-wrapper">
+        <section class="signature-wall">
+            <canvas id="drawing-canvas"></canvas>
+            <div class="wall-ui">
+                <h2>// NEURAL_FLUID_ENGINE</h2>
+                <p>Feel The Flow</p>
+            </div>
+        </section>
+
+        <section class="hero" id="hero-section">
+            <h1>Kailyn_Portfolio</h1>
+        </section>
+
+        <main class="main-scroll">
+            <section class="about-section reveal">
+                <div class="about-content">
+                    <span style="font-family: var(--font-mono); font-size: 10px; color: #444; margin-bottom: 20px; display: block;">// PROFILE_DATA</span>
+                    <h2>ABOUT_ME</h2>
+                    <p class="ch">源自街舞攝影背景，習慣於快門間觀察肢體的節奏與流動。目前將這份直覺延伸至 VJ 現場調度與 2D/3D動態設計，專注於流體模擬與金屬質感的視覺實作。參與多場音樂祭、劇場演出與典禮的視訊執行，致力於透過影像與場域空間的對話，呈現穩健且具張力的視覺體驗。</p>
+                    <p class="en">Rooted in street dance photography, translating rhythm and movement into live VJ performance and 2D/3D motion design. Focusing on fluid simulations and metallic textures, I execute visuals for festivals and theater to create a powerful dialogue between imagery and space.</p>
+                </div>
+
+                <div class="about-img-wrap">
+                    <img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/e8e251a79f1a3222b5bb2c3ec83647e1c86d0234/IMG_4423.jpg" alt="莊姵嬅 // P_HUA Profile">
+                </div>
+
+                <div class="experience-log">
+                    <span style="font-family: var(--font-mono); font-size: 10px; color: #444; margin-bottom: 20px; display: block;">// WORK_EXPERIENCE_LOG</span>
+                    <div class="log-item">
+                        <div class="log-year">2024 - PRESENT</div>
+                        <div class="log-desc">
+                            <strong>VJ & Visual Artist</strong>
+                            四把椅子《太陽》、哈特音樂劇團、第一屆臺北戲劇獎、臺北藝穗節《不存在的那面牆》、瘋戲樂《再唱一首老情歌 2.0》、嚎哮排演《別叫我成功》、台灣祭、浪人祭、風神祭、潮派鹿港、品冠《三十如一》上海站、2026 臺灣燈會...。
+                        </div>
+                    </div>
+                    <div class="log-item">
+                        <div class="log-year">2024 - PRESENT</div>
+                        <div class="log-desc">
+                            <strong>Motion Designer (2D/3D)</strong>
+                            Funkdation Vol.3、浪人祭、英語金曲復興運動、NTSO 交響派對、霹靂魔幻音樂會、屏東燈節《屏東流》、RCBIC 國際霹靂舞賽事動態視覺、鳳小岳 X 壓克力柿子 LOGO 設計...。
+                        </div>
+                    </div>
+                    <div class="log-item">
+                        <div class="log-year">Since_2020</div>
+                        <div class="log-desc">
+                            <strong>Street Dance Photographer</strong>
+                            霹靂舞國手積分選拔賽 (台北、新竹) / 台大盃 / Woman High Dance / Afuro 品牌攝影 / 新北FUN / WeBattle / IP DanceSkool Back To The Dance / OBS Battle / 臺北市立大學畢業公演 / 街舞小學校 / Respect Culture Series (23-25) / 捷運盃 / 街頭自由式 / 街舞嘉年華 / 卡迪那不喊卡街舞挑戰賽 / World Breaking Classic’24...。
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="chronicle-section reveal">
+                <div class="compact-matrix-169">
+                    <div class="collage-img c-1"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_6862.jpg"></div>
+                    <div class="collage-img c-2"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_9676.JPG"></div>
+                    <div class="collage-img c-3"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_3842000.jpg"></div>
+                    <div class="collage-img c-4"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_6777.jpg"></div>
+                    <div class="collage-img c-5"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_1508.jpg"></div>
+                    <div class="collage-img c-6"><img src="https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_9766.JPG"></div>
+                </div>
+            </section>
+
+            <div id="work-list"></div>
+
+            <footer class="main-footer reveal">
+                <div class="footer-grid">
+                    <div class="footer-col">
+                        <h5>// 01_DATA_TRANSFER</h5>
+                        <a href="mailto:vj@p-hua.com" class="footer-link">MAIL:kailyn41291@gmail.com</a>
+                    </div>
+                    <div class="footer-col">
+                        <h5>// 02_SOCIAL_NODES</h5>
+                        <a href="https://www.instagram.com/peihua_4.12?igsh=MTk4cW1tcDQ4Z2Ezag%3D%3D&utm_source=qr" class="footer-link">INSTAGRAM: @peihua_4.12</a>
+                        <a href="#" class="footer-link">(+886) 916602808</a>
+                    </div>
+                    <div class="footer-col">
+                        <h5>// 03_INSTANT_SYNC</h5>
+                        <a href="https://line.me/ti/p/FQqWBPZx61" class="footer-link">LINE_ID:0916602808</a>
+                    </div>
+                </div>
+                <div style="text-align:center; color:#222; font-family:var(--font-mono); font-size:9px; border-top:1px solid #080808; padding-top:40px;">
+                    © 2026 P_HUA // [ STATUS: ENCRYPTED_ARCHIVE ]
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-container" id="modal-content"></div>
+    </div>
+    <button class="close-btn" id="close-btn" onclick="closeModal()">[ CLOSE_X ]</button>
+
+    <script>
+        // --- 核心系統 (粒子、生成繪圖、彈窗) ---
+        const dc=document.getElementById('drawing-canvas'), dctx=dc.getContext('2d');
+        let fluidParticles=[], mouse={x:-100,y:-100,vx:0,vy:0}, lastMouse={x:0,y:0};
+        function resizeDC() { dc.width=window.innerWidth; dc.height=window.innerHeight; }
+        resizeDC();
+        class FluidParticle {
+            constructor() { this.reset(); }
+            reset() { this.x=Math.random()*dc.width; this.y=Math.random()*dc.height; this.vx=(Math.random()-0.5)*0.6; this.vy=(Math.random()-0.5)*0.6; this.size=Math.random()*2+0.5; this.alpha=Math.random()*0.4; }
+            update() {
+                let dx=mouse.x-this.x, dy=mouse.y-this.y, dist=Math.sqrt(dx*dx+dy*dy);
+                if(dist<150){ let force=(150-dist)/150; this.vx+=mouse.vx*force*0.08+(dy/dist)*force*0.4; this.vy+=mouse.vy*force*0.08-(dx/dist)*force*0.4; }
+                this.x+=this.vx; this.y+=this.vy; this.vx*=0.97; this.vy*=0.97;
+                if(this.x<0||this.x>dc.width||this.y<0||this.y>dc.height) this.reset();
+            }
+            draw() { dctx.fillStyle=`rgba(255,255,255,${this.alpha})`; dctx.fillRect(this.x,this.y,this.size*2,this.size); }
+        }
+        for(let i=0; i<800; i++) fluidParticles.push(new FluidParticle());
+        function fluidLoop() { dctx.fillStyle='rgba(0,0,0,0.12)'; dctx.fillRect(0,0,dc.width,dc.height); mouse.vx=mouse.x-lastMouse.x; mouse.vy=mouse.y-lastMouse.y; lastMouse.x=mouse.x; lastMouse.y=mouse.y; fluidParticles.forEach(p=>{p.update();p.draw();}); requestAnimationFrame(fluidLoop); }
+        fluidLoop();
+        dc.addEventListener('mousemove',(e)=>{mouse.x=e.clientX; mouse.y=e.clientY;});
+
+        // 作品數據
+        const works = [
+            { title: "3D_Art_Works", thumbUrl: "https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/Snake_00124.jpg", detail: "Visual/Concert/LOGO Design", slots: [{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/snake.mp4'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/Artist.png'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/%E8%83%8C%E6%99%AF%E5%8B%95%E7%95%AB_4.png'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/artwork_3d.jpg'},{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/chain.mp4'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/artwork_3d_00062.jpg'}] },
+            { title: "Show_Visuals", thumbUrl: "https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_6777.jpg", detail: "", slots: [{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/Liquid_A_1.mp4'},{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/%E5%91%8A%E7%99%BD.mp4'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/IMG_1508.jpg'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/IMG_6848.jpg'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/pf_photo_1/main/IMG_9676.JPG'},{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/melting%20white%20logo.mp4'},{type:'vid', url:'https://raw.githubusercontent.com/kailyn41291-del/show_visual/main/glitch%20logo.mp4'}] },
+            { title: "PHOTOGRAPHY", thumbUrl: "https://raw.githubusercontent.com/kailyn41291-del/photography/main/482004607_2359872704374688_4436047547188418240_n.jpg", detail: "", slots: [{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/photography/main/SnapInsta.to_537424293_18516839125031053_3580905490429173066_n.jpg'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/photography/main/485006219_2369094713452487_6483599806470430691_n.jpg'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/photography/main/481341437_2362063730822252_6247962122715264007_n.jpg'},{type:'img', url:'https://raw.githubusercontent.com/kailyn41291-del/photography/main/191A6625.jpg'}] },
+            
+        ];
+
+        const listContainer = document.getElementById('work-list');
+        works.forEach((w, index) => {
+            listContainer.innerHTML += `<section class="work-item reveal" onclick="openModal(${index})"><div class="media-wrap"><img src="${w.thumbUrl}"></div><div class="work-info"><span>// REF_0${index+1}</span><h3>${w.title}</h3></div></section>`;
+        });
+
+        function openModal(index) {
+            const data=works[index], modal=document.getElementById('modal');
+            document.body.classList.add('modal-open');
+            let sHtml=data.slots.map((s,i)=>`<div class="slot" style="transition-delay:${0.2+i*0.1}s">${s.type==='vid'?`<video src="${s.url}" autoplay muted loop playsinline></video>`:`<img src="${s.url}">`}</div>`).join('');
+            document.getElementById('modal-content').innerHTML=`<div class="modal-info"><h2>${data.title}</h2><p>${data.detail}</p></div><div class="modal-gallery">${sHtml}</div>`;
+            modal.classList.add('active'); document.getElementById('close-btn').style.display='block';
+            setTimeout(()=>modal.classList.add('fade-in'),10);
+        }
+        function closeModal() {
+            const modal=document.getElementById('modal'); modal.classList.remove('fade-in');
+            setTimeout(()=>{modal.classList.remove('active'); document.getElementById('close-btn').style.display='none'; document.body.classList.remove('modal-open');}, 600);
+        }
+
+        let sc,cam,rend,pCloud;
+        function initScene() {
+            sc=new THREE.Scene(); cam=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.1,1000); cam.position.z=5;
+            rend=new THREE.WebGLRenderer({canvas:document.getElementById('canvas-bg'),antialias:true,alpha:true}); rend.setSize(window.innerWidth,window.innerHeight);
+            const g=new THREE.BufferGeometry(), ps=[]; for(let i=0; i<15000; i++) ps.push((Math.random()-0.5)*30, (Math.random()-0.5)*20, (Math.random()-0.5)*20);
+            g.setAttribute('position', new THREE.Float32BufferAttribute(ps,3));
+            pCloud=new THREE.Points(g, new THREE.PointsMaterial({color:0xffffff,size:0.006,transparent:true,opacity:0.2}));
+            sc.add(pCloud);
+            function anim(){ requestAnimationFrame(anim); pCloud.rotation.y+=0.0001; rend.render(sc,cam); } anim();
+        }
+        initScene();
+        window.addEventListener('mousemove',(e)=>{document.getElementById('cursor').style.left=e.clientX+'px'; document.getElementById('cursor').style.top=e.clientY+'px';});
+        window.addEventListener('scroll',()=>{
+            const s=window.scrollY, hero=document.getElementById('hero-section');
+            if(hero){ hero.style.opacity=Math.max(0, 1-(s/1000)); hero.style.transform=`translateY(-${s*0.2}px)`; }
+        });
+        const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting) e.target.classList.add('visible');}), {threshold:0.1});
+        document.querySelectorAll('.reveal, .work-item').forEach(i=>obs.observe(i));
+    </script>
+</body>
+</html>
